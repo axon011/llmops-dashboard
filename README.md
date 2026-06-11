@@ -2,6 +2,11 @@
 
 Full-stack observability dashboard for AI coding tools. Two data sources: reads token usage from OpenCode's local SQLite database, and traces LLM API calls to PostgreSQL with cost tracking.
 
+> **Self-hosted LLM observability — no Langfuse, no external SaaS.** Every call is traced (latency, tokens, per-model cost across GPT-4o / Claude / Gemini / DeepSeek) to your own PostgreSQL, with a session explorer and real-time cost analytics.
+
+![LLMOps Dashboard](docs/screenshot.png)
+<!-- To add the screenshot: docker compose up -> open http://localhost:8000 -> screenshot the OpenCode + Trace Explorer tabs -> save as docs/screenshot.png -->
+
 ## Architecture
 
 ```
