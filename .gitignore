@@ -9,3 +9,9 @@ frontend/dist/
 .agent.md
 .pytest_cache/
 *.db
+
+# local agent notes and build plans
+CLAUDE.md
+AGENT.md
+.agent.md
+agents.md
