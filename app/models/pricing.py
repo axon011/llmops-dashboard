@@ -18,19 +18,28 @@ MODEL_PRICING: dict[str, dict[str, float]] = {
     "gemini-2.5-flash": {"input": 0.15, "output": 0.60},
     "deepseek-v3": {"input": 0.27, "output": 1.10},
     "deepseek-r1": {"input": 0.55, "output": 2.19},
-    "_default": {"input": 1.00, "output": 3.00},
 }
 
 
-def calculate_cost(model: str, prompt_tokens: int, completion_tokens: int) -> float:
-    pricing = MODEL_PRICING.get(model)
+def lookup_pricing(model: str) -> dict[str, float] | None:
+    """Return the price entry for a model, or None if the model is not in the table.
+
+    Exact match wins; otherwise the longest key contained in the model name wins,
+    so "gpt-4o-mini-2024-07-18" resolves to "gpt-4o-mini", not "gpt-4o".
+    """
+    if model in MODEL_PRICING:
+        return MODEL_PRICING[model]
+    model_lower = model.lower()
+    matches = [k for k in MODEL_PRICING if k in model_lower]
+    if not matches:
+        return None
+    return MODEL_PRICING[max(matches, key=len)]
+
+
+def calculate_cost(model: str, prompt_tokens: int, completion_tokens: int) -> float | None:
+    """Cost in USD, or None when the model has no price entry (unknown, not guessed)."""
+    pricing = lookup_pricing(model)
     if pricing is None:
-        model_lower = model.lower()
-        for key, val in MODEL_PRICING.items():
-            if key != "_default" and key in model_lower:
-                pricing = val
-                break
-    if pricing is None:
-        pricing = MODEL_PRICING["_default"]
+        return None
     cost = (prompt_tokens * pricing["input"] + completion_tokens * pricing["output"]) / 1_000_000
     return round(cost, 6)
