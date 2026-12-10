@@ -25,6 +25,7 @@ class ModelUsage(BaseModel):
     total_cache_write: int
     calls: int
     estimated_cost_usd: float
+    price_known: bool = True
 
 
 class DailyUsage(BaseModel):
@@ -97,6 +98,7 @@ def get_opencode_metrics() -> OpenCodeMetrics:
                     "total_cache_write": 0,
                     "calls": 0,
                     "estimated_cost_usd": 0.0,
+                    "price_known": True,
                 }
 
             model_usage[key]["total_tokens"] += tokens.get("total", 0)
@@ -106,7 +108,11 @@ def get_opencode_metrics() -> OpenCodeMetrics:
             model_usage[key]["total_cache_read"] += tokens.get("cache", {}).get("read", 0)
             model_usage[key]["total_cache_write"] += tokens.get("cache", {}).get("write", 0)
             model_usage[key]["calls"] += 1
-            model_usage[key]["estimated_cost_usd"] += calculate_cost(model_id, input_tokens, output_tokens)
+            call_cost = calculate_cost(model_id, input_tokens, output_tokens)
+            if call_cost is None:
+                model_usage[key]["price_known"] = False
+            else:
+                model_usage[key]["estimated_cost_usd"] += call_cost
 
             if time_created:
                 date = datetime.fromtimestamp(time_created / 1000).strftime("%Y-%m-%d")
@@ -136,6 +142,7 @@ def get_opencode_metrics() -> OpenCodeMetrics:
                 total_cache_write=m["total_cache_write"],
                 calls=m["calls"],
                 estimated_cost_usd=round(m["estimated_cost_usd"], 4),
+                price_known=m["price_known"],
             )
             for m in sorted(model_usage.values(), key=lambda x: x["total_tokens"], reverse=True)
         ]

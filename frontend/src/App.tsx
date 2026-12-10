@@ -17,6 +17,7 @@ interface OpenCodeModelUsage {
   total_cache_write: number;
   calls: number;
   estimated_cost_usd: number;
+  price_known?: boolean;
 }
 
 interface OpenCodeDailyUsage {
@@ -238,7 +239,7 @@ function ModelCard({ model, index }: { model: OpenCodeModelUsage; index: number 
           </div>
           <div className="text-right">
             <p className="text-2xl font-black text-gray-900">{formatNumber(model.total_tokens)}</p>
-            <p className="text-xs text-gray-500 font-medium mt-1">{model.calls} calls &middot; {formatCost(model.estimated_cost_usd)}</p>
+            <p className="text-xs text-gray-500 font-medium mt-1">{model.calls} calls &middot; {model.price_known === false ? 'price unknown' : formatCost(model.estimated_cost_usd)}</p>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">

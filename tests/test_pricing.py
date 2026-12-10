@@ -1,6 +1,6 @@
 import pytest
 
-from app.models.pricing import calculate_cost
+from app.models.pricing import calculate_cost, lookup_pricing
 
 
 def test_known_model():
@@ -19,9 +19,16 @@ def test_mixed_tokens():
     assert cost == pytest.approx(expected, abs=1e-6)
 
 
-def test_unknown_model_uses_default():
-    cost = calculate_cost("some-unknown-model", 1_000_000, 0)
-    assert cost == pytest.approx(1.0, abs=0.01)
+def test_unknown_model_is_reported_unknown():
+    assert calculate_cost("some-unknown-model", 1_000_000, 0) is None
+    assert lookup_pricing("some-unknown-model") is None
+
+
+def test_longest_key_wins():
+    # "gpt-4o" is also a substring of this name; the longer "gpt-4o-mini" must win.
+    cost = calculate_cost("gpt-4o-mini-2024-07-18", 1_000_000, 0)
+    assert cost == pytest.approx(0.15, abs=1e-6)
+    assert lookup_pricing("gpt-4.1-mini-2025-04-14") == lookup_pricing("gpt-4.1-mini")
 
 
 def test_fuzzy_match():

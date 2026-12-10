@@ -23,6 +23,11 @@ async def log_trace(
     pool = get_pool()
     total_tokens = prompt_tokens + completion_tokens
     cost = calculate_cost(model, prompt_tokens, completion_tokens)
+    metadata = dict(metadata or {})
+    if cost is None:
+        # Unknown model: store 0 and flag it instead of inventing a price.
+        metadata["pricing"] = "unknown"
+        cost = 0.0
 
     async with pool.acquire() as conn:
         row = await conn.fetchrow(
