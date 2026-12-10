@@ -2,10 +2,7 @@
 
 Full-stack observability dashboard for AI coding tools. Two data sources: reads token usage from OpenCode's local SQLite database, and traces LLM API calls to PostgreSQL with cost tracking.
 
-> **Self-hosted LLM observability — no Langfuse, no external SaaS.** Every call is traced (latency, tokens, per-model cost across GPT-4o / Claude / Gemini / DeepSeek) to your own PostgreSQL, with a session explorer and real-time cost analytics.
-
-![LLMOps Dashboard](docs/screenshot.png)
-<!-- To add the screenshot: docker compose up -> open http://localhost:8000 -> screenshot the OpenCode + Trace Explorer tabs -> save as docs/screenshot.png -->
+> **Small self-hosted LLM cost and usage dashboard, no Langfuse, no external SaaS.** It traces calls made through its own `/chat` endpoint (OpenAI) to your PostgreSQL, and reads token usage from OpenCode's local SQLite database. The dashboard loads its data when the page opens; it does not update live.
 
 ## Architecture
 
@@ -26,13 +23,15 @@ SQLite (RO)  (traces, costs)
 
 ## Key Features
 
-- Real-time token analytics from OpenCode SQLite (read-only)
-- Built-in LLM call tracing to PostgreSQL (no external observability service needed)
-- Cost estimation using per-model pricing (GPT-4o, Claude, Gemini, DeepSeek, etc.)
-- Session grouping, error tracking, latency distribution
+- Token analytics from OpenCode SQLite (read-only), fetched once when the page opens
+- Tracing of this app's own `POST /chat` endpoint (calls OpenAI) to PostgreSQL; no other client or vendor is instrumented
+- Cost estimation from a per-model price table (OpenAI, Anthropic, Google and DeepSeek models are table entries only; the app does not call those vendors). A model not in the table is shown as "price unknown" and counted as $0, not given a guessed price
+- Session grouping, error rate, and average latency per session and overall (an average, not a distribution)
 - Expandable trace explorer with prompt/response previews
-- Multi-stage Docker build with GPU-free deployment
-- 12 tests covering pricing, data parsing, and API routes
+- Multi-stage Docker build
+- 13 tests: pricing (8), OpenCode SQLite parsing (3), health-check routes (2)
+
+The sample trace data in a fresh install comes from `scripts/seed_traces.py`, which generates random traces; it is not real usage.
 
 ## Tech Stack
 
@@ -48,7 +47,7 @@ SQLite (RO)  (traces, costs)
 
 ```bash
 cp .env.example .env
-# Edit .env with your OPENAI_API_KEY and adjust OPENCODE_PATH
+# Edit .env: set OPENAI_API_KEY, and OPENCODE_PATH to the folder that holds opencode.db
 
 docker compose up --build
 ```
@@ -61,7 +60,7 @@ Dashboard at `http://localhost:8000`. PostgreSQL auto-initializes on first start
 python scripts/seed_traces.py
 ```
 
-Populates 100 realistic traces across 8 sessions spanning 14 days.
+Populates 100 randomly generated traces across 8 sessions spanning 14 days, so the dashboard has something to show without OpenAI calls.
 
 ### Local development
 
@@ -97,7 +96,7 @@ Vite dev server proxies API calls to `localhost:8000`.
 │   ├── main.py                 # FastAPI app with lifespan (db init/close)
 │   ├── db.py                   # asyncpg connection pool + auto-migration
 │   ├── models/
-│   │   └── pricing.py          # Per-model cost lookup with fuzzy matching
+│   │   └── pricing.py          # Per-model cost lookup (longest key match)
 │   ├── services/
 │   │   └── trace_logger.py     # Insert traces to PostgreSQL
 │   └── routes/
@@ -110,7 +109,7 @@ Vite dev server proxies API calls to `localhost:8000`.
 │   └── 001_create_traces.sql   # llm_traces schema
 ├── scripts/
 │   └── seed_traces.py          # Demo data seeder
-├── tests/                      # 12 tests (pricing, parsing, routes)
+├── tests/                      # 13 tests (pricing, parsing, health routes)
 ├── docker-compose.yml          # app + PostgreSQL
 ├── Dockerfile                  # Multi-stage: Node build + Python runtime
 └── requirements.txt            # 8 dependencies (no LangChain, no Langfuse)
@@ -124,7 +123,7 @@ Vite dev server proxies API calls to `localhost:8000`.
 
 **httpx over LangChain** — One `httpx.post()` call does what LangChain needed 3 heavyweight packages to do. Reduces dependencies from 12 to 8.
 
-**Cost calculation with fuzzy matching** — Pricing map covers GPT-4o, Claude, Gemini, DeepSeek families. Fuzzy matching handles versioned model names (e.g., `gpt-4o-2024-08-06` matches `gpt-4o`).
+**Cost calculation with substring matching** — The price table has entries for GPT, Claude, Gemini and DeepSeek families. Versioned names match the longest table key they contain (`gpt-4o-mini-2024-07-18` is priced as `gpt-4o-mini`, not `gpt-4o`). A model with no match is reported as unknown.
 
 ## Tests
 
@@ -132,10 +131,10 @@ Vite dev server proxies API calls to `localhost:8000`.
 pytest tests/ -v
 ```
 
-12 tests covering:
-- Model pricing calculation (known, unknown, fuzzy, zero tokens)
+13 tests covering:
+- Model pricing calculation (known, unknown, longest-match, zero tokens)
 - OpenCode SQLite parsing (aggregation, empty DB, malformed JSON)
-- API route health checks
+- Two health-check routes (no tests for `/chat` or `/traces/*`)
 
 ## License
 

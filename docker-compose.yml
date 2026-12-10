@@ -10,7 +10,7 @@ services:
     volumes:
       - ./app:/app/app
       - ./migrations:/app/migrations
-      - ${OPENCODE_PATH:-C:/Users/Aravind/.local/share/opencode}:/opencode_data:ro
+      - ${OPENCODE_PATH:-./opencode_data}:/opencode_data:ro
 
   db:
     image: postgres:16-alpine
